@@ -1,0 +1,86 @@
+import os
+import glob
+import pandas as pd
+import geopandas as gpd
+
+# Folder containing the CSV files
+folder_path = "C:/Users/pc/Desktop/tracks"
+
+# Output GeoPackage
+output_gpkg = os.path.join(folder_path, "merged_tracks.gpkg")
+layer_name = "merged_tracks"
+
+# Required columns
+required_columns = [
+    "team_id",
+    "logger_id",
+    "timestamp",
+    "longitude",
+    "latitude",
+    "accuracy_m",
+    "speed_kmh"
+]
+
+# Find all CSV files
+csv_files = glob.glob(os.path.join(folder_path, "*.csv"))
+
+if not csv_files:
+    print("No CSV files found.")
+    raise SystemExit
+
+dfs = []
+
+for file in csv_files:
+    print(f"Reading: {os.path.basename(file)}")
+
+    try:
+        df = pd.read_csv(file)
+
+        # Ensure required columns exist
+        missing = [c for c in required_columns if c not in df.columns]
+        if missing:
+            print(f"Skipping {os.path.basename(file)}. Missing columns: {missing}")
+            continue
+
+        # Keep only required columns
+        df = df[required_columns]
+
+        # Convert coordinates to numeric
+        df["longitude"] = pd.to_numeric(df["longitude"], errors="coerce")
+        df["latitude"] = pd.to_numeric(df["latitude"], errors="coerce")
+
+        # Remove invalid coordinates
+        df = df.dropna(subset=["longitude", "latitude"])
+
+        dfs.append(df)
+
+    except Exception as e:
+        print(f"Error reading {file}: {e}")
+
+if not dfs:
+    print("No valid data found.")
+    raise SystemExit
+
+# Merge all tables
+merged_df = pd.concat(dfs, ignore_index=True)
+
+# Create point geometry (WGS84)
+gdf = gpd.GeoDataFrame(
+    merged_df,
+    geometry=gpd.points_from_xy(
+        merged_df["longitude"],
+        merged_df["latitude"]
+    ),
+    crs="EPSG:4326"
+)
+
+# Save as GeoPackage
+gdf.to_file(
+    output_gpkg,
+    layer=layer_name,
+    driver="GPKG"
+)
+
+print(f"\nSuccessfully merged {len(csv_files)} CSV files.")
+print(f"Total features: {len(gdf)}")
+print(f"GeoPackage saved to:\n{output_gpkg}")
