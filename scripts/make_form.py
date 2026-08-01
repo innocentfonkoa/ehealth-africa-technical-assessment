@@ -103,12 +103,18 @@ R(type="select_one ward_list", name="ward", **{
     "label::Hausa (ha)": "1.03 Unguwa (Ward)",
     "appearance": "minimal", "choice_filter": "lga_code=${lga}", "required": "yes"})
 
-# Settlement: 2,524 rows -> served via external CSV + search(), NOT a choices-sheet list.
+# Settlement: 2,524 rows -> served via external CSV, NOT a choices-sheet list.
+# Uses 'minimal autocomplete' (type-to-filter). NOTE: an earlier version used
+# search('settlements','matches','ward_code',${ward}) to cascade on ward, but
+# this failed on real KoboToolbox deployment: "Question 'settlement' is a
+# select from file type, using 'search()'. This combination is not supported."
+# Current KoboToolbox has deprecated search() for select_one_from_file (its
+# own docs no longer mention it). Fixed here; see design response for detail.
 # See design note "Serving the settlement list on a 2GB device".
 R(type="select_one_from_file settlements.csv", name="settlement", **{
     "label::English (en)": "1.04 Settlement (type to search)",
     "label::Hausa (ha)": "1.04 Ƙauye/Sasari (rubuta don nema)",
-    "appearance": "search('settlements','matches','ward_code',${ward})",
+    "appearance": "minimal autocomplete",
     "required": "yes"})
 
 R(type="select_one yes_no", name="settlement_local_name_diff", **{
